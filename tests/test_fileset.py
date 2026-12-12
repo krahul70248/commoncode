@@ -94,3 +94,21 @@ class FilesetTest(commoncode.testcase.FileBasedTesting):
 
         patterns = ("*/.svn/*",)
         assert fileset.get_matches("home/common/tools/elf/.svn/", patterns)
+
+    def test_includes_excludes_regular_and_negated_patterns(self):
+        included, excluded = fileset.includes_excludes(
+            ["  *.py  ", "!vendor/*", "# comment", "", "!"], "fixture"
+        )
+        assert included == {"*.py": "fixture"}
+        assert excluded == {"vendor/*": "fixture"}
+
+    def test_is_included_matches_patterns_with_empty_message(self):
+        assert fileset.is_included("docs/readme.txt", {"docs": ""}, {})
+        assert not fileset.is_included("docs/readme.txt", {}, {"docs": ""})
+        assert not fileset.is_included("src/code.py", {"docs": ""}, {})
+
+    def test_get_matches_preserves_leading_zeroes(self):
+        for path in ("0", "0123/file.txt", "/0123/file.txt"):
+            pattern = "0" if path == "0" else "0123"
+            assert fileset.get_matches(path, {pattern: "fixture"}) == "fixture"
+        assert fileset.get_matches("0123/file.txt", {"123": "fixture"}) is False
