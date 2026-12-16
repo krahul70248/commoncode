@@ -84,14 +84,14 @@ def is_included(path, includes=None, excludes=None):
         included = get_matches(path, includes, all_matches=False)
         if TRACE:
             logger.debug("in_fileset: path: %(path)r included:%(included)r" % locals())
-        if not included:
+        if included is False:
             return False
 
     if excludes:
         excluded = get_matches(path, excludes, all_matches=False)
         if TRACE:
             logger.debug("in_fileset: path: %(path)r excluded:%(excluded)r ." % locals())
-        if excluded:
+        if excluded is not False:
             return False
 
     return True
@@ -99,18 +99,16 @@ def is_included(path, includes=None, excludes=None):
 
 def get_matches(path, patterns, all_matches=False):
     """
-    Return a list of values (which are values from the matched `patterns`
-    mappint of {pattern: value or message} if `path` is matched by any of the
-    pattern from the `patterns` map or an empty list.
-    If `all_matches` is False, stop and return on the first matched pattern.
+    Return the first matching message (possibly empty), or False for no match.
+    With `all_matches`, return a list of all matching messages or an empty list.
     """
     if not path or not patterns:
-        return False
+        return [] if all_matches else False
 
     path = fileutils.as_posixpath(path).lower()
-    pathstripped = path.lstrip("/0")
+    pathstripped = path.lstrip("/")
     if not pathstripped:
-        return False
+        return [] if all_matches else False
 
     segments = paths.split(pathstripped)
 
@@ -189,5 +187,5 @@ def includes_excludes(patterns, message):
                 excluded[cpat] = message
             continue
         else:
-            included.add[pat] = message
+            included[pat] = message
     return included, excluded

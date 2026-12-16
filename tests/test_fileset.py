@@ -94,3 +94,26 @@ class FilesetTest(commoncode.testcase.FileBasedTesting):
 
         patterns = ("*/.svn/*",)
         assert fileset.get_matches("home/common/tools/elf/.svn/", patterns)
+
+    def test_positive_and_negative_patterns_from_config(self):
+        patterns = [" # generated", " src/* ", "!src/build/*", " "]
+        inc, exc = fileset.includes_excludes(patterns, "config")
+        assert inc == {"src/*": "config"}
+        assert exc == {"src/build/*": "config"}
+        assert fileset.is_included("src/main.py", inc, exc)
+        assert not fileset.is_included("src/build/generated.py", inc, exc)
+
+    def test_matching_does_not_require_a_nonempty_message(self):
+        assert fileset.is_included("src/a.py", includes={"*.py": ""})
+        assert not fileset.is_included("src/a.py", excludes={"*.py": None})
+        assert fileset.get_matches("a.py", {"*.py": ""}) == ""
+
+    def test_leading_zeros_belong_to_first_segment(self):
+        assert fileset.get_matches("/0/src/a", ["0/src/*"]) == "0/src/*"
+        assert not fileset.get_matches("/01/src/a", ["1/src/*"])
+        assert fileset.get_matches("0", ["0"]) == "0"
+
+    def test_all_matches_is_a_list_even_without_candidates(self):
+        assert fileset.get_matches("/", ["*"], all_matches=True) == []
+        assert fileset.get_matches("src", {}, all_matches=True) == []
+        assert fileset.get_matches(None, ["*"], all_matches=True) == []
