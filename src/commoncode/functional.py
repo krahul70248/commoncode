@@ -33,22 +33,42 @@ def flatten(seq):
     This file is in the Public Domain
     Version: Id: util.py,v 1.22 2005/12/16 00:08:21 erwin Exp erwin
     """
-    r = []
-    generators = GeneratorType, range
-
-    for x in seq:
-        if isinstance(x, (list, tuple)):
-            r.extend(flatten(x))
-        elif isinstance(x, generators):
-            r.extend(flatten(list(x)))
+    result = []
+    # Keep each iterable alive until its children have been visited. This
+    # lets generators reuse a buffer and avoids recursion for deep inputs.
+    stack = [(seq, iter(seq))]
+    active = {id(seq)}
+    while stack:
+        parent, iterator = stack[-1]
+        try:
+            item = next(iterator)
+        except StopIteration:
+            active.remove(id(parent))
+            stack.pop()
+            continue
+        if isinstance(item, (list, tuple, GeneratorType, range)):
+            if id(item) in active:
+                raise RecursionError("Circular sequence in flatten")
+            active.add(id(item))
+            stack.append((item, iter(item)))
         else:
-            r.append(x)
-    return r
+            result.append(item)
+    return result
+
+
+def _memo_key(value):
+    """Snapshot sequence contents without changing arguments passed to the function."""
+    if isinstance(value, array):
+        return type(value), value.typecode, value.tobytes()
+    if isinstance(value, (list, tuple)):
+        return type(value), tuple(_memo_key(item) for item in value)
+    return type(value), value
 
 
 def memoize(fun):
     """
-    Decorate `fun` function and cache return values. Arguments must be hashable.
+    Decorate `fun` function and cache return values. Arguments must be
+    hashable or sequences of supported values (list, tuple, array).
     Only args are supported, kwargs are not handled. Used to speed up some often
     executed functions.
 
@@ -85,13 +105,10 @@ def memoize(fun):
         # calls with kwargs are not handled and not cached
         if kwargs:
             return fun(*args, **kwargs)
-        # convert any list args to a tuple
-        args = tuple(tuple(arg) if isinstance(arg, (list, tuple, array)) else arg for arg in args)
-        try:
-            return memos[args]
-        except KeyError:
-            memos[args] = fun(*args)
-            return memos[args]
+        key = tuple(_memo_key(arg) for arg in args)
+        if key not in memos:
+            memos[key] = fun(*args)
+        return memos[key]
 
     return functools.update_wrapper(memoized, fun)
 
